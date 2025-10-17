@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Innovation Generator</title>
+  <style>
+    /* ====== Reset & Base ====== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --grad-a: #667eea; /* indigo */
+      --grad-b: #764ba2; /* purple */
+      --card-bg: rgba(255,255,255,.95);
+      --text-1: #222;
+      --text-2: #4a5568;
+      --accent: #667eea;
+      --shadow: 0 30px 60px rgba(0,0,0,.3);
+      --chip-urgent: linear-gradient(135deg,#f093fb 0%,#f5576c 100%);
+      --chip-critical: linear-gradient(135deg,#ff9966 0%,#ff5e62 100%);
+      --chip-major: linear-gradient(135deg,#84fab0 0%,#8fd3f4 100%);
+      --chip-moderate: linear-gradient(135deg,#a18cd1 0%,#fbc2eb 100%);
+      --ok: #16a34a;
+      --warn: #f59e0b;
+      --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --card-bg: rgba(15,18,28,.85); --text-1:#f7fafc; --text-2:#cbd5e0; }
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 100%);
+      overflow-x: hidden;
+      padding: 20px 0;
+    }
+
+    /* ====== Stars ====== */
+    .stars { position: fixed; inset: 0; pointer-events: none; }
+    .star { position: absolute; background: white; border-radius: 50%; animation: twinkle 3s infinite; }
+    @keyframes twinkle { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+    /* ====== Layout ====== */
+    .container { max-width: 920px; padding: 24px; width: 100%; position: relative; z-index: 1; }
+    .card {
+      background: var(--card-bg);
+      border-radius: 28px;
+      padding: clamp(28px, 4vw, 60px);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      transform: scale(.98);
+      animation: popIn .6s cubic-bezier(.68,-.55,.265,1.55) forwards;
+    }
+    @keyframes popIn { to { transform: scale(1) } }
+
+    .emoji { font-size: clamp(48px, 8vw, 80px); margin-bottom: 16px; display: inline-block; animation: bounce 2s infinite; }
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-14px)} }
+    @media (prefers-reduced-motion: reduce) {
+      .emoji { animation: none }
+      .card { animation: none }
+    }
+
+    h1 { color: var(--text-1); font-size: clamp(24px, 3.4vw, 36px); margin-bottom: 8px; font-weight: 800; line-height: 1.15; }
+
+    .problem-tag {
+      display: inline-block; color: white; padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 700; margin: 10px 0 22px; letter-spacing: .5px; text-transform: uppercase;
+      background: var(--chip-urgent);
+    }
+    .problem-tag[data-severity="critical"] { background: var(--chip-critical) }
+    .problem-tag[data-severity="major"] { background: var(--chip-major) }
+    .problem-tag[data-severity="moderate"] { background: var(--chip-moderate) }
+
+    .idea-text { color: var(--text-2); font-size: clamp(16px, 2.1vw, 20px); line-height: 1.75; margin-bottom: 22px; opacity: 0; animation: fadeIn .8s .1s forwards; }
+    .impact { background: linear-gradient(135deg,#f6d365 0%,#fda085 100%); padding: 18px; border-radius: 16px; margin: 20px 0; opacity: 0; animation: fadeIn .8s .2s forwards; }
+    .impact-title { font-weight: 800; color: #222; margin-bottom: 6px; font-size: 16px }
+    .impact-text { color: #222; font-size: 15px; line-height: 1.6 }
+    @keyframes fadeIn { to { opacity: 1 } }
+
+    .metrics { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 22px 0; opacity: 0; animation: fadeIn .8s .25s forwards; }
+    .metric { background: rgba(102,126,234,.12); padding: 14px; border-radius: 14px; }
+    .metric-value { font-size: clamp(18px, 2.6vw, 24px); font-weight: 800; color: var(--accent) }
+    .metric-label { font-size: 12px; color: var(--text-2); margin-top: 4px }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { background: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 100%); color: white; border: none; padding: 14px 22px; border-radius: 999px; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; box-shadow: 0 10px 25px rgba(102,126,234,.4); }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 15px 35px rgba(102,126,234,.6) }
+    .btn:active { transform: translateY(-1px) }
+
+    .footer { margin-top: 16px; color: white; font-size: 14px; opacity: .9; text-align: center; }
+    .seed { color: rgba(255,255,255,.75); font-size: 12px; margin-top: 6px }
+
+    @media (max-width: 640px) { .metrics { grid-template-columns: 1fr } }
+
+    /* Tiny test badge */
+    .test-badge { margin-top: 10px; font-size: 12px; }
+    .pass { color: var(--ok); }
+    .fail { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <div class="stars" id="stars" aria-hidden="true"></div>
+
+  <main class="container">
+    <article class="card" aria-live="polite">
+      <div class="emoji" id="emoji" aria-hidden="true">✨</div>
+      <h1 id="title">Loading…</h1>
+      <div class="problem-tag" id="problemTag" data-severity="urgent">Solves: —</div>
+
+      <p class="idea-text" id="ideaText"></p>
+
+      <section class="impact" aria-labelledby="impact-heading">
+        <div class="impact-title" id="impact-heading">💡 Why This Matters</div>
+        <p class="impact-text" id="impactText"></p>
+      </section>
+
+      <section class="metrics" aria-label="Key metrics">
+        <div class="metric">
+          <div class="metric-value" id="metric1Value"></div>
+          <div class="metric-label" id="metric1Label"></div>
+        </div>
+        <div class="metric">
+          <div class="metric-value" id="metric2Value"></div>
+          <div class="metric-label" id="metric2Label"></div>
+        </div>
+        <div class="metric">
+          <div class="metric-value" id="metric3Value"></div>
+          <div class="metric-label" id="metric3Label"></div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="btn" id="newIdeaBtn" type="button">Generate New Idea ✨</button>
+        <button class="btn" id="copyBtn" title="Copy details" type="button">Copy Idea 📋</button>
+      </div>
+      <div id="testBadge" class="test-badge"></div>
+    </article>
+
+    <footer class="footer">
+      Each idea is uniquely generated
+      <div class="seed" id="seedDisplay"></div>
+    </footer>
+  </main>
+
+  <script>
+    // ========= Data (curated for feasibility) =========
+    const technologies = [
+      { name: "AI-powered", emoji: "🤖", maturity: 9, tags: ["sensing","optimization","prediction"], problems: ["Traffic Congestion","Air Pollution","Energy Crisis","Healthcare Access","Digital Divide","Electronic Waste","Urban Heat Islands","Climate Change"] },
+      { name: "IoT-connected", emoji: "📡", maturity: 8, tags: ["sensing","networks"], problems: ["Water Scarcity","Traffic Congestion","Healthcare Access","Energy Crisis","Digital Divide"] },
+      { name: "Biodegradable", emoji: "🌱", maturity: 8, tags: ["materials","sustainability"], problems: ["Plastic Pollution","Food Waste","Textile Waste","Electronic Waste","Soil Degradation"] },
+      { name: "Solar-powered", emoji: "☀️", maturity: 8, tags: ["energy","generation"], problems: ["Energy Crisis","Water Scarcity","Climate Change"] },
+      { name: "Self-healing", emoji: "💚", maturity: 6, tags: ["materials","maintenance"], problems: ["Infrastructure","Urban Heat Islands","Energy Crisis","Traffic Congestion"] },
+      { name: "3D-printed", emoji: "🖨️", maturity: 7, tags: ["manufacturing","rapid"], problems: ["Housing Crisis","Healthcare Access","Electronic Waste"] },
+      { name: "Modular", emoji: "🧩", maturity: 8, tags: ["maintenance","upgrade"], problems: ["Electronic Waste","Housing Crisis","Energy Crisis"] },
+      { name: "Low-cost sensor", emoji: "🧪", maturity: 9, tags: ["sensing"], problems: ["Water Scarcity","Air Pollution","Agricultural Runoff","Microplastic Contamination"] },
+      { name: "Edge-compute", emoji: "🖥️", maturity: 7, tags: ["prediction","offline"], problems: ["Digital Divide","Traffic Congestion","Healthcare Access"] },
+      { name: "Bio-based", emoji: "🫙", maturity: 6, tags: ["materials"], problems: ["Plastic Pollution","Soil Degradation","Food Waste"] }
+    ];
+
+    const objects = [
+      { name: "packaging", tags: ["materials","consumer"], features: ["repels dirt and bacteria","releases nutrients into soil","neutralizes odors","absorbs CO2 from air"] },
+      { name: "filters", tags: ["sensing","water","air"], features: ["filters air pollutants","extracts salt from seawater","purifies water as a byproduct"] },
+      { name: "roads", tags: ["infrastructure"], features: ["repels dirt and bacteria","repairs itself automatically","generates electricity when compressed","reflects heat in summer, absorbs in winter"] },
+      { name: "roofs", tags: ["infrastructure","buildings"], features: ["reflects heat in summer, absorbs in winter","harvests rainwater","filters air pollutants"] },
+      { name: "sensors", tags: ["sensing","electronics"], features: ["communicates with other devices","stores data in its structure","charges devices wirelessly"] },
+      { name: "batteries", tags: ["energy"], features: ["charges devices wirelessly","generates electricity when compressed","changes properties based on temperature"] },
+      { name: "buildings", tags: ["infrastructure"], features: ["harvests rainwater","reflects heat in summer, absorbs in winter","filters air pollutants"] },
+      { name: "toys", tags: ["consumer"], features: ["repels dirt and bacteria","releases nutrients into soil"] },
+      { name: "masks", tags: ["health"], features: ["repels dirt and bacteria","filters air pollutants"] },
+      { name: "pipes", tags: ["water"], features: ["purifies water as a byproduct","repels dirt and bacteria"] }
+    ];
+
+    const problems = [
+      { name: "Climate Change", severity: "critical" },
+      { name: "Plastic Pollution", severity: "urgent" },
+      { name: "Food Waste", severity: "major" },
+      { name: "Water Scarcity", severity: "critical" },
+      { name: "Traffic Congestion", severity: "moderate" },
+      { name: "Air Pollution", severity: "urgent" },
+      { name: "Energy Crisis", severity: "critical" },
+      { name: "Electronic Waste", severity: "major" },
+      { name: "Urban Heat Islands", severity: "major" },
+      { name: "Healthcare Access", severity: "critical" },
+      { name: "Housing Crisis", severity: "urgent" },
+      { name: "Digital Divide", severity: "major" },
+      { name: "Agricultural Runoff", severity: "critical" },
+      { name: "Microplastic Contamination", severity: "urgent" }
+    ];
+
+    const features = [
+      { text: "repairs itself automatically", tags: ["maintenance","materials"], difficulty: 6 },
+      { text: "absorbs CO2 from air", tags: ["climate","materials"], difficulty: 7 },
+      { text: "converts waste into energy", tags: ["energy","circular"], difficulty: 7 },
+      { text: "changes properties based on temperature", tags: ["materials"], difficulty: 5 },
+      { text: "communicates with other devices", tags: ["networks"], difficulty: 3 },
+      { text: "purifies water as a byproduct", tags: ["water"], difficulty: 6 },
+      { text: "generates electricity when compressed", tags: ["energy","piezo"], difficulty: 6 },
+      { text: "repels dirt and bacteria", tags: ["antimicrobial"], difficulty: 4 },
+      { text: "stores data in its structure", tags: ["data","novel"], difficulty: 8 },
+      { text: "releases nutrients into soil", tags: ["agri","materials"], difficulty: 3 },
+      { text: "filters air pollutants", tags: ["air","materials"], difficulty: 4 },
+      { text: "harvests rainwater", tags: ["water","infrastructure"], difficulty: 3 },
+      { text: "reflects heat in summer, absorbs in winter", tags: ["thermal","materials"], difficulty: 4 },
+      { text: "charges devices wirelessly", tags: ["power","electronics"], difficulty: 5 },
+      { text: "extracts salt from seawater", tags: ["desalination","water"], difficulty: 7 },
+      { text: "neutralizes odors", tags: ["consumer"], difficulty: 2 }
+    ];
+
+    // ========= Utilities =========
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const randInt = (rng, min, max) => Math.floor(rng() * (max - min + 1)) + min;
+    function randomSeed() {
+      if (window.crypto && crypto.getRandomValues) {
+        const b = new Uint32Array(1);
+        crypto.getRandomValues(b);
+        return b[0] >>> 0;
+      }
+      return Math.floor(Date.now() + Math.random() * 1e9) >>> 0;
+    }
+
+    // Constraint helpers
+    function techMatchesProblem(tech, problem) { return tech.problems?.includes(problem.name); }
+    function featureFitsObject(feature, object) { return object.features.includes(feature.text); }
+
+    // Quick blacklist for obviously bad combos
+    const blacklist = new Set([
+      'Bio-based batteries stores data in its structure',
+      'Biodegradable roads extracts salt from seawater'
+    ]);
+
+    function scoreCombo({ tech, object, problem, feature }) {
+      // Feasibility
+      const feasibility = tech.maturity * 1.2 + (featureFitsObject(feature, object) ? 15 : -10) - feature.difficulty * 1.5;
+      // Impact
+      const impactMap = {
+        "Climate Change": ["energy","climate","thermal"],
+        "Energy Crisis": ["energy","power"],
+        "Air Pollution": ["air","sensing"],
+        "Water Scarcity": ["water","desalination"],
+        "Plastic Pollution": ["materials","circular"],
+        "Electronic Waste": ["upgrade","materials"],
+        "Urban Heat Islands": ["thermal"],
+        "Traffic Congestion": ["optimization","prediction"],
+        "Healthcare Access": ["sensing","prediction"],
+        "Housing Crisis": ["manufacturing","materials"],
+        "Digital Divide": ["offline","networks"],
+        "Agricultural Runoff": ["water","sensing"],
+        "Food Waste": ["agri","sensing"]
+      };
+      const tagsWanted = impactMap[problem.name] || [];
+      const tagHit = tagsWanted.some(k => tech.tags?.includes(k) || feature.tags.includes(k));
+      const impact = (problem.severity === 'critical' ? 24 : problem.severity === 'urgent' ? 18 : 12) + (tagHit ? 10 : 0);
+      const novelty = (tech.name.length ^ object.name.length ^ feature.text.length) % 7;
+      return feasibility + impact + novelty;
+    }
+
+    function buildTitle(tech, object, feature) {
+      return `${tech.name} ${object.name} ${feature.text}`;
+    }
+
+    function generateCandidate(rng) {
+      const problem = problems[Math.floor(rng() * problems.length)];
+      const candidateTechs = technologies.filter(t => techMatchesProblem(t, problem));
+      const tech = (candidateTechs.length ? candidateTechs : technologies)[Math.floor(rng() * (candidateTechs.length ? candidateTechs.length : technologies.length))];
+      const object = objects[Math.floor(rng() * objects.length)];
+      const compatible = features.filter(f => featureFitsObject(f, object));
+      const feature = (compatible.length ? compatible : features)[Math.floor(rng() * (compatible.length ? compatible.length : features.length))];
+
+      const title = buildTitle(tech, object, feature);
+      if (blacklist.has(`${tech.name} ${object.name} ${feature.text}`)) return null;
+
+      const applications = [
+        `integrates with existing infrastructure`,
+        `can be manufactured at scale`,
+        `requires minimal behavior change`,
+        `works offline at the edge`,
+        `is affordable for mass markets`
+      ];
+      const adoption = [ `municipalities`, `corporations`, `households`, `schools`, `hospitals`, `farms`, `manufacturers` ];
+
+      const app = applications[Math.floor(rng() * applications.length)];
+      const adopter = adoption[Math.floor(rng() * adoption.length)];
+
+      const biodegradable = /Biodegradable|Bio-based/.test(tech.name);
+      const idea = `Imagine ${tech.name.toLowerCase()} ${object.name} ${feature.text}. This innovation ${app} and could be adopted by ${adopter} within 2–5 years. The system ${biodegradable ? 'naturally breaks down at end-of-life' : 'is modular and repairable'}, reducing lifecycle waste.`;
+
+      const impactOptions = [
+        { action: "reduce", target: "carbon emissions", unit: "%", base: [20, 70] },
+        { action: "save", target: "liters of water", unit: "", base: [500, 20000] },
+        { action: "lower", target: "energy consumption", unit: "%", base: [20, 60] },
+        { action: "prevent", target: "tons of waste", unit: "", base: [5, 200] }
+      ];
+      const impactBias = { "Water Scarcity": 1, "Energy Crisis": 2, "Plastic Pollution": 3, "Climate Change": 0 };
+      const idx = impactBias[problem.name] ?? Math.floor(rng() * impactOptions.length);
+      const im = impactOptions[idx];
+      const amount = randInt(rng, im.base[0], im.base[1]);
+
+      const globalScale = randInt(rng, 20, 400);
+      const impactText = `If adopted globally, this could ${im.action} ${amount}${im.unit} ${im.target} per deployment annually. With ${globalScale} million deployments, the cumulative impact would meaningfully address ${problem.name.toLowerCase()}.`;
+
+      const metric1 = randInt(rng, 10, 45);
+      const metric2 = randInt(rng, 6, 36);
+      const metric3 = randInt(rng, 20, 300);
+
+      return {
+        emoji: tech.emoji,
+        title: title.charAt(0).toUpperCase() + title.slice(1),
+        problem: problem.name,
+        severity: problem.severity,
+        idea,
+        impact: impactText,
+        metrics: {
+          metric1: { value: `${metric1}%`, label: 'Cost Reduction' },
+          metric2: { value: `${metric2} mo`, label: 'ROI Timeline' },
+          metric3: { value: `$${metric3}M`, label: 'Market Potential' }
+        },
+        tech,
+        object,
+        feature
+      };
+    }
+
+    function pickBestCandidate(rng, tries = 64) {
+      let best = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < tries; i++) {
+        const cand = generateCandidate(rng);
+        if (!cand) continue;
+        const sc = scoreCombo({
+          tech: cand.tech,
+          object: cand.object,
+          problem: { name: cand.problem, severity: cand.severity },
+          feature: cand.feature
+        });
+        if (sc > bestScore) { bestScore = sc; best = cand; }
+      }
+      if (!best) {
+        const fallbackProblem = problems[0];
+        const fallbackTech = technologies[0];
+        const fallbackObject = objects[0];
+        const fallbackFeature = features[0];
+        best = {
+          emoji: fallbackTech.emoji,
+          title: `${fallbackTech.name} ${fallbackObject.name} ${fallbackFeature.text}`,
+          problem: fallbackProblem.name,
+          severity: fallbackProblem.severity,
+          idea: `Imagine ${fallbackTech.name.toLowerCase()} ${fallbackObject.name} ${fallbackFeature.text}. This baseline concept integrates with existing infrastructure and could be adopted within 2–5 years.`,
+          impact: `If adopted globally, this could reduce 20% carbon emissions per deployment annually.`,
+          metrics: {
+            metric1: { value: `15%`, label: 'Cost Reduction' },
+            metric2: { value: `12 mo`, label: 'ROI Timeline' },
+            metric3: { value: `$50M`, label: 'Market Potential' }
+          },
+          tech: fallbackTech,
+          object: fallbackObject,
+          feature: fallbackFeature
+        };
+      }
+      return best;
+    }
+
+    function renderInnovation(data) {
+      emoji.textContent = data.emoji;
+      title.textContent = data.title;
+      problemTag.textContent = `Solves: ${data.problem}`;
+      problemTag.setAttribute('data-severity', data.severity);
+      ideaText.textContent = data.idea;
+      impactText.textContent = data.impact;
+      metric1Value.textContent = data.metrics.metric1.value;
+      metric1Label.textContent = data.metrics.metric1.label;
+      metric2Value.textContent = data.metrics.metric2.value;
+      metric2Label.textContent = data.metrics.metric2.label;
+      metric3Value.textContent = data.metrics.metric3.value;
+      metric3Label.textContent = data.metrics.metric3.label;
+      seedDisplay.textContent = `Curated idea (feasibility-first)`;
+    }
+
+    // ========= Stars =========
+    function setStars() {
+      const starsContainer = document.getElementById('stars');
+      starsContainer.innerHTML = '';
+      for (let i = 0; i < 100; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        const size = Math.random() * 3;
+        s.style.width = size + 'px';
+        s.style.height = size + 'px';
+        s.style.left = Math.random() * 100 + '%';
+        s.style.top = Math.random() * 100 + '%';
+        s.style.animationDelay = (Math.random() * 3) + 's';
+        starsContainer.appendChild(s);
+      }
+    }
+
+    // ========= Init & Interactions =========
+    const qs = id => document.getElementById(id);
+    const emoji = qs('emoji');
+    const title = qs('title');
+    const problemTag = qs('problemTag');
+    const ideaText = qs('ideaText');
+    const impactText = qs('impactText');
+    const metric1Value = qs('metric1Value');
+    const metric1Label = qs('metric1Label');
+    const metric2Value = qs('metric2Value');
+    const metric2Label = qs('metric2Label');
+    const metric3Value = qs('metric3Value');
+    const metric3Label = qs('metric3Label');
+    const seedDisplay = qs('seedDisplay');
+    const newIdeaBtn = qs('newIdeaBtn');
+    const copyBtn = qs('copyBtn');
+    const testBadge = qs('testBadge');
+
+    function newIdea() {
+      const seed = randomSeed();
+      const rng = mulberry32(seed);
+      const best = pickBestCandidate(rng, 24);
+      renderInnovation(best);
+    }
+
+    newIdeaBtn?.addEventListener('click', newIdea);
+
+    copyBtn?.addEventListener('click', async () => {
+      const text = `🪄 ${title.textContent}\n${problemTag.textContent}\n\n${ideaText.textContent}\n\nWhy this matters:\n${impactText.textContent}\n\nMetrics:\n- ${metric1Label.textContent}: ${metric1Value.textContent}\n- ${metric2Label.textContent}: ${metric2Value.textContent}\n- ${metric3Label.textContent}: ${metric3Value.textContent}`;
+      try { await navigator.clipboard.writeText(text); copyBtn.textContent = 'Copied ✅'; setTimeout(() => (copyBtn.textContent = 'Copy Idea 📋'), 1500); } catch { alert('Copy failed.'); }
+    });
+
+    // ========= Lightweight self-tests =========
+    function runSelfTests() {
+      const results = [];
+      try {
+        const rng = mulberry32(123);
+        const cand = generateCandidate(rng);
+        console.assert(cand && typeof cand.title === 'string', 'Candidate should exist with a title');
+        results.push(['generateCandidate returns object with title', !!(cand && cand.title)]);
+
+        const score = scoreCombo({ tech: cand.tech, object: cand.object, problem: { name: cand.problem, severity: cand.severity }, feature: cand.feature });
+        console.assert(Number.isFinite(score), 'Score should be a finite number');
+        results.push(['scoreCombo returns finite number', Number.isFinite(score)]);
+
+        const best = pickBestCandidate(mulberry32(456), 8);
+        console.assert(best && best.title, 'Best candidate should exist');
+        results.push(['pickBestCandidate returns a candidate', !!(best && best.title)]);
+
+        const txt = `${best.title} :: ${best.problem}`;
+        console.assert(/.+::.+/.test(txt), 'Basic formatting test');
+        results.push(['formatting check', /.+::.+/.test(txt)]);
+
+        const ok = results.every(([, pass]) => pass);
+        testBadge.innerHTML = ok ? `✅ Tests passed (${results.length}/${results.length})` : `⚠️ Some tests failed`;
+        testBadge.className = 'test-badge ' + (ok ? 'pass' : 'fail');
+      } catch (e) {
+        console.error('Self-tests crashed', e);
+        testBadge.textContent = '❌ Tests crashed';
+        testBadge.className = 'test-badge fail';
+      }
+    }
+
+    // First render with robust try/catch so page always shows something
+    setStars();
+    try {
+      newIdea();
+    } catch (err) {
+      console.error('Idea generation failed:', err);
+      renderInnovation({
+        emoji: '✨',
+        title: 'Starter Idea: AI-powered packaging that repels dirt and bacteria',
+        problem: 'Plastic Pollution',
+        severity: 'urgent',
+        idea: 'Imagine ai-powered packaging that repels dirt and bacteria. This innovation integrates with existing infrastructure and is affordable for mass markets.',
+        impact: 'If adopted globally, this could prevent 10 tons of waste per deployment annually.',
+        metrics: { metric1:{value:'12%',label:'Cost Reduction'}, metric2:{value:'9 mo',label:'ROI Timeline'}, metric3:{value:'$30M',label:'Market Potential'} }
+      });
+    }
+
+    // Run tests after initial render
+    runSelfTests();
+  </script>
+  <noscript style="position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:8px 12px;border-radius:8px;opacity:.9;z-index:9999;">Enable JavaScript to generate ideas.</noscript>
+</body>
+</html>
